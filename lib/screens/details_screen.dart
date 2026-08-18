@@ -9,39 +9,29 @@ class DetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF191822),
-
+      backgroundColor: const Color(0xFF191926),
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Stack(
-              children: [
-                Image.network(
-                  'https://image.tmdb.org/t/p/w500${movie.posterPath}',
-                  width: double.infinity,
-                  height: 420,
-                  fit: BoxFit.cover,
-                ),
-
-                Positioned(
-                  top: 45,
-                  left: 16,
-                  child: CircleAvatar(
-                    backgroundColor: Colors.black54,
-                    child: IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: () {
-                        Navigator.pop(context);
-                      },
-                    ),
-                  ),
-                ),
-              ],
-            ),
-
+            if (movie.posterPath.isNotEmpty)
+              Image.network(
+                movie.posterPath,
+                width: double.infinity,
+                height: 400,
+                fit: BoxFit.cover,
+              ),
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(16.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -49,19 +39,15 @@ class DetailsScreen extends StatelessWidget {
                     movie.title,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 26,
+                      fontSize: 24,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
-                  const SizedBox(height: 12),
-
+                  const SizedBox(height: 8),
                   Row(
                     children: [
-                      const Icon(Icons.star, color: Colors.amber, size: 20),
-
-                      const SizedBox(width: 5),
-
+                      const Icon(Icons.star, color: Colors.amber, size: 18),
+                      const SizedBox(width: 4),
                       Text(
                         movie.rating.toStringAsFixed(1),
                         style: const TextStyle(
@@ -69,42 +55,31 @@ class DetailsScreen extends StatelessWidget {
                           fontSize: 16,
                         ),
                       ),
-
-                      const SizedBox(width: 20),
-
-                      const Icon(
-                        Icons.calendar_month,
-                        color: Colors.white70,
-                        size: 18,
-                      ),
-
-                      const SizedBox(width: 5),
-
+                      const SizedBox(width: 16),
                       Text(
                         movie.releaseDate,
-                        style: const TextStyle(color: Colors.white70),
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 14,
+                        ),
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: 25),
-
+                  const SizedBox(height: 16),
                   const Text(
                     'Overview',
                     style: TextStyle(
                       color: Colors.white,
-                      fontSize: 20,
+                      fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
-                  const SizedBox(height: 10),
-
+                  const SizedBox(height: 8),
                   Text(
                     movie.overview,
                     style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 15,
+                      color: Colors.grey,
+                      fontSize: 14,
                       height: 1.5,
                     ),
                   ),

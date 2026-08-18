@@ -1,319 +1,197 @@
 import 'package:flutter/material.dart';
-import '../models/movie.dart';
-import '../services/movie_service.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../cubit/movies_cubit.dart';
+import '../cubit/movies_state.dart';
 import 'details_screen.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  final MovieService movieService = MovieService();
-
-  final ScrollController scrollController = ScrollController();
-
-  List<Movie> movies = [];
-
-  int currentPage = 1;
-
-  bool isLoading = true;
-  bool isLoadingMore = false;
-
-  String? errorMessage;
-
-  @override
-  void initState() {
-    super.initState();
-
-    loadMovies();
-
-    scrollController.addListener(() {
-      if (scrollController.position.pixels >=
-          scrollController.position.maxScrollExtent - 300) {
-        loadMoreMovies();
-      }
-    });
-  }
-
-  Future<void> loadMovies() async {
-    try {
-      final newMovies = await movieService.getPopularMovies(currentPage);
-
-      setState(() {
-        movies = newMovies;
-        isLoading = false;
-      });
-    } catch (e) {
-      setState(() {
-        isLoading = false;
-        errorMessage = e.toString();
-      });
-    }
-  }
-
-  Future<void> loadMoreMovies() async {
-    if (isLoadingMore) return;
-
-    setState(() {
-      isLoadingMore = true;
-    });
-
-    try {
-      currentPage++;
-
-      final newMovies = await movieService.getPopularMovies(currentPage);
-
-      setState(() {
-        movies.addAll(newMovies);
-        isLoadingMore = false;
-      });
-    } catch (e) {
-      setState(() {
-        currentPage--;
-        isLoadingMore = false;
-      });
-    }
-  }
-
-  Future<void> refreshMovies() async {
-    setState(() {
-      currentPage = 1;
-      movies.clear();
-      isLoading = true;
-      errorMessage = null;
-    });
-
-    await loadMovies();
-  }
-
-  @override
-  void dispose() {
-    scrollController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF191822),
-
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF191822),
-        elevation: 0,
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Welcome back',
-              style: TextStyle(color: Colors.white54, fontSize: 12),
+    return BlocProvider(
+      create: (context) => MoviesCubit()..fetchMovies(),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF191926),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          leading: const Padding(
+            padding: EdgeInsets.all(8.0),
+            child: CircleAvatar(
+              backgroundColor: Colors.grey,
+              child: Icon(Icons.person, color: Colors.white),
             ),
-            Text(
-              'Aya Hussein',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-      ),
-
-      body: buildBody(),
-    );
-  }
-
-  Widget buildBody() {
-    if (isLoading) {
-      return const Center(child: CircularProgressIndicator(color: Colors.red));
-    }
-
-    if (errorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+          ),
+          title: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.error_outline, color: Colors.red, size: 60),
-
-              const SizedBox(height: 15),
-
-              const Text(
-                'Something went wrong',
-                style: TextStyle(color: Colors.white, fontSize: 20),
-              ),
-
-              const SizedBox(height: 10),
-
               Text(
-                errorMessage!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white54),
+                'Welcome back',
+                style: TextStyle(color: Colors.grey, fontSize: 12),
               ),
-
-              const SizedBox(height: 20),
-
-              ElevatedButton(
-                onPressed: refreshMovies,
-                child: const Text('Try Again'),
+              Text(
+                'Aymen Missaoui',
+                style: TextStyle(color: Colors.white, fontSize: 16),
               ),
             ],
           ),
         ),
-      );
-    }
+        body: BlocBuilder<MoviesCubit, MoviesState>(
+          builder: (context, state) {
+            if (state is MoviesLoadingState) {
+              return const Center(
+                child: CircularProgressIndicator(color: Colors.white),
+              );
+            }
 
-    return RefreshIndicator(
-      onRefresh: refreshMovies,
-      color: Colors.red,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Search Bar
-            Container(
-              height: 50,
-              decoration: BoxDecoration(
-                color: const Color(0xFF111116),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const TextField(
-                style: TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  hintText: 'Search',
-                  hintStyle: TextStyle(color: Colors.white38),
-                  prefixIcon: Icon(Icons.search, color: Colors.white54),
-                  border: InputBorder.none,
+            if (state is MoviesErrorState) {
+              return Center(
+                child: Text(
+                  state.errorMessage,
+                  style: const TextStyle(color: Colors.red),
+                  textAlign: TextAlign.center,
                 ),
-              ),
-            ),
+              );
+            }
 
-            const SizedBox(height: 25),
+            if (state is MoviesSuccessState) {
+              final movies = state.movies;
+              final featuredMovie = movies.first;
 
-            const Text(
-              'Popular Movies',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 15),
-
-            Expanded(
-              child: GridView.builder(
-                controller: scrollController,
-                itemCount: movies.length + (isLoadingMore ? 2 : 0),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 14,
-                  mainAxisSpacing: 20,
-                  childAspectRatio: 0.58,
-                ),
-                itemBuilder: (context, index) {
-                  if (index >= movies.length) {
-                    return const Center(
-                      child: CircularProgressIndicator(color: Colors.red),
-                    );
-                  }
-
-                  final movie = movies[index];
-
-                  return GestureDetector(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => DetailsScreen(movie: movie),
-                        ),
-                      );
-                    },
-
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.network(
-                              'https://image.tmdb.org/t/p/w500${movie.posterPath}',
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) {
-                                return Container(
-                                  color: Colors.grey[900],
-                                  child: const Center(
-                                    child: Icon(
-                                      Icons.movie,
-                                      color: Colors.white54,
-                                      size: 40,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
+              return SingleChildScrollView(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      height: 180,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        image: featuredMovie.posterPath.isNotEmpty
+                            ? DecorationImage(
+                                image: NetworkImage(featuredMovie.posterPath),
+                                fit: BoxFit.cover,
+                              )
+                            : null,
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.black.withOpacity(0.8),
+                              Colors.transparent,
+                            ],
+                            begin: Alignment.bottomCenter,
+                            end: Alignment.topCenter,
                           ),
                         ),
-
-                        const SizedBox(height: 8),
-
-                        Text(
-                          movie.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        padding: const EdgeInsets.all(16),
+                        alignment: Alignment.bottomLeft,
+                        child: Text(
+                          featuredMovie.title,
                           style: const TextStyle(
                             color: Colors.white,
+                            fontSize: 18,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-
-                        const SizedBox(height: 5),
-
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.star,
-                              color: Colors.amber,
-                              size: 16,
-                            ),
-
-                            const SizedBox(width: 4),
-
-                            Text(
-                              movie.rating.toStringAsFixed(1),
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 12,
-                              ),
-                            ),
-
-                            const SizedBox(width: 8),
-
-                            Expanded(
-                              child: Text(
-                                movie.releaseDate,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white54,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                      ),
                     ),
-                  );
-                },
-              ),
-            ),
-          ],
+                    const SizedBox(height: 24),
+                    const Text(
+                      'Popular Movies',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 240,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: movies.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 12),
+                        itemBuilder: (context, index) {
+                          final movie = movies[index];
+                          return GestureDetector(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => DetailsScreen(movie: movie),
+                                ),
+                              );
+                            },
+                            child: SizedBox(
+                              width: 130,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: movie.posterPath.isNotEmpty
+                                        ? Image.network(
+                                            movie.posterPath,
+                                            height: 170,
+                                            width: 130,
+                                            fit: BoxFit.cover,
+                                          )
+                                        : Container(
+                                            height: 170,
+                                            width: 130,
+                                            color: Colors.grey[800],
+                                            child: const Icon(
+                                              Icons.movie,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    movie.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.star,
+                                        color: Colors.amber,
+                                        size: 14,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        movie.rating.toStringAsFixed(1),
+                                        style: const TextStyle(
+                                          color: Colors.grey,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            return const SizedBox.shrink();
+          },
         ),
       ),
     );
